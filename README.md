@@ -2,25 +2,40 @@
 
 An open-source, real-time voice changer that makes your natural voice sound better for live streaming and YouTube VODs.
 
-> Status: **planning**. No code yet. The tech stack is still being decided; see [HANDOFF.md](HANDOFF.md).
+> Status: **planning**. Stack chosen, no code yet. See [HANDOFF.md](HANDOFF.md).
 
 ## Goal
 
-Take a mic signal, shape it into a voice that is more pleasing on stream, and send it on to OBS, Discord, or a DAW with low enough latency to talk naturally.
+Take a mic signal, shape it into a voice that is more pleasing on stream, and send it on to OBS, Discord, or a DAW with low enough latency to talk naturally while live.
 
-- **Sliders** for the everyday controls: pitch, formant/tone, warmth, presence, de-ess, noise gate, compression, and output level.
-- **Mod effects** for fun and character: reverb, echo, chorus, robot, radio, and similar presets.
-- **Presets** that can be saved, shared, and switched live.
-- **Mac and Windows** support from day one.
-- **Standalone app**, and possibly a **VST3 / AU plugin** for use inside OBS, a DAW, or other hosts.
-- **Light AI load.** Classic DSP does most of the work. Any AI feature (for example noise suppression or voice conversion) is optional and must stay small enough to run alongside a game.
-- **Open source** under the MIT license.
+- **Polish first:** presets that clean up and flatter a natural voice ("radio voice").
+- **Characters second:** fun character presets built on the same chain.
+- **Sliders** for the everyday controls: noise gate, EQ (warmth, presence), de-ess, compressor, pitch, formant, reverb, output level.
+- **Mac and Windows** from day one.
+- **Standalone app and VST3 / AU plugin** from one codebase.
+- **Light AI load.** Classic DSP does the work. An optional AI voice-conversion module has a slot in the design from the start but is not built yet, and must stay opt-in.
+- **Free tools only** for now, including free virtual mic drivers.
 
-## Non-goals (for now)
+## Tech stack
 
-- Cloud processing. Everything runs locally.
-- Heavy GPU voice cloning models that compete with the game for resources.
+- **[JUCE](https://juce.com/) (C++)**, using its free GPLv3 license. One codebase builds the standalone app, VST3 (Mac + Windows), and AU (Mac).
+- **Audio routing:** free virtual mic drivers, [BlackHole](https://github.com/ExistentialAudio/BlackHole) on Mac and [VB-Cable](https://vb-audio.com/Cable/) on Windows, so OBS and Discord can pick up the processed voice.
+
+## Signal chain (v1)
+
+```
+Mic → Noise gate → EQ → De-ess → Compressor → Pitch → Formant → Reverb → Output
+                                         ↑
+                    (future: optional AI voice-conversion slot)
+```
+
+## Target hardware
+
+- Windows: NVIDIA RTX 5080.
+- Mac: Apple Silicon, ~48 GB unified memory shared with the game.
+
+The DSP chain should use a small fraction of one CPU core. Any AI module must leave the game plenty of GPU and memory headroom.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+GPLv3, required by JUCE's free license. See [LICENSE](LICENSE).

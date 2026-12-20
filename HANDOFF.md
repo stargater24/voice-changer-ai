@@ -4,27 +4,37 @@ Running notes so anyone (human or Claude) can pick up the project where it was l
 
 ## Current state (2026-12-19)
 
-- Repo created: `stargater24/voice-changer-ai`, public, MIT license.
+- Repo: `stargater24/voice-changer-ai`, public, GPLv3.
 - Local clone: `~/Developer/voice-changer-ai` on David's Mac.
-- Only docs exist so far. No tech stack has been picked.
+- Docs only so far. Stack decided, no code yet.
 
-## Open decisions
+## Decisions (2026-12-19)
 
-These are being asked in the project chat. Record the answers here when they land.
+| Topic | Decision |
+|---|---|
+| Sound goal | Polish (natural voice cleanup) first, character presets second |
+| Use | Live, so low latency matters |
+| Form | Standalone app and VST3/AU plugin from one codebase |
+| Framework | JUCE (C++), free GPLv3 license, so the project is GPLv3 |
+| Processing | Classic DSP chain first: gate, EQ, de-ess, compressor, pitch, formant, reverb |
+| AI | Later. Design an opt-in voice-conversion module slot now, don't build it yet |
+| Routing | Free virtual mic drivers: BlackHole (Mac), VB-Cable (Windows) |
+| Hardware | Windows RTX 5080; Mac Apple Silicon ~48 GB shared with games |
+| Roles | David directs and tests; Claude writes the code |
+| Budget | Free tools only for now |
 
-1. Standalone first, plugin first, or both from one codebase?
-2. What should the voice actually sound like: polished "radio voice" cleanup, character/mod voices, or both?
-3. How much latency is acceptable while talking live?
-4. Where does the audio go: OBS, Discord, a DAW, or a virtual mic device?
-5. Which AI features, if any, are worth their CPU/GPU cost?
-6. Tech stack (to be chosen after the answers above).
+## Open questions
+
+- AI ceiling: how much GPU/memory a future voice-conversion model may use while a game runs.
 
 ## Next steps
 
-1. Answer the open decisions.
-2. Pick the stack and write it into the README.
-3. Build a minimal pass-through prototype: mic in, one slider, audio out, measure latency on Mac and Windows.
+1. Set up the JUCE project (CMake) that builds standalone + VST3 + AU.
+2. Minimal pass-through prototype: mic in, one gain slider, audio out. Measure latency on Mac and Windows.
+3. Add the DSP chain one block at a time, each with a slider.
+4. Build the first "polish" preset.
 
 ## Log
 
 - 2026-12-19: Repo and local folder created; README and this file added.
+- 2026-12-19: Path decisions recorded; license switched from MIT to GPLv3 for JUCE.
