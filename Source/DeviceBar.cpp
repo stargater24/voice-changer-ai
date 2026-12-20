@@ -130,6 +130,14 @@ void DeviceBar::startDevices()
     }
 
     useInputBridge.store (true);
+
+    // Leave a short note for troubleshooting: ~/Library/Logs/Voice Mode/Voice Mode.log
+    if (logger == nullptr)
+        logger.reset (juce::FileLogger::createDefaultAppLogger ("Voice Mode", "Voice Mode.log", "Voice Mode device log"));
+    const auto now = deviceManager.getAudioDeviceSetup();
+    logger->logMessage ("Start: mic='" + mic + "' (" + juce::String (inputBridge.getInputSampleRate()) + " Hz, "
+                        + (inputBridge.isOpen() ? "open" : "NOT open") + "), output='" + now.outputDeviceName
+                        + "' (" + juce::String (now.sampleRate) + " Hz), error='" + lastError + "'");
 }
 
 void DeviceBar::refresh()
@@ -199,6 +207,7 @@ void DeviceBar::chooseMic()
 
     if (const auto error = inputBridge.open (wanted); error.isNotEmpty())
     {
+        if (logger != nullptr) logger->logMessage ("Mic change to '" + wanted + "' failed: " + error);
         inputBridge.open (previous);
         showProblem ("Can't open this mic",
                      "\"" + wanted + "\" could not be opened, so the previous mic was kept.\n\n"
@@ -229,6 +238,7 @@ void DeviceBar::chooseOutput()
 
     if (const auto error = deviceManager.setAudioDeviceSetup (setup, true); error.isNotEmpty())
     {
+        if (logger != nullptr) logger->logMessage ("Output change to '" + setup.outputDeviceName + "' failed: " + error);
         deviceManager.setAudioDeviceSetup (previous, true);
         showProblem ("Can't use this output",
                      "\"" + setup.outputDeviceName + "\" could not be opened, so the previous output was kept.",

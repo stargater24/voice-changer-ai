@@ -56,6 +56,7 @@ private:
     bool manage = true;
 
     std::unique_ptr<juce::PropertiesFile> prefs;
+    std::unique_ptr<juce::FileLogger> logger;
 
     juce::Label inLabel, outLabel, infoLabel;
     juce::ComboBox inBox, outBox;
