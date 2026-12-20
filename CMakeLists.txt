@@ -26,24 +26,25 @@ if(APPLE)
 endif()
 
 juce_add_plugin(VoiceChangerAI
-    COMPANY_NAME                  "Voice Changer AI"
+    COMPANY_NAME                  "Voice Mode"
     BUNDLE_ID                     "io.github.stargater24.voicechangerai"
     PLUGIN_MANUFACTURER_CODE      Vcai
     PLUGIN_CODE                   Vch1
     FORMATS                       ${VCAI_FORMATS}
-    PRODUCT_NAME                  "Voice Changer AI"
+    PRODUCT_NAME                  "Voice Mode"
     IS_SYNTH                      FALSE
     NEEDS_MIDI_INPUT              FALSE
     NEEDS_MIDI_OUTPUT             FALSE
     IS_MIDI_EFFECT                FALSE
     MICROPHONE_PERMISSION_ENABLED TRUE
-    MICROPHONE_PERMISSION_TEXT    "Voice Changer AI processes your microphone in real time."
+    MICROPHONE_PERMISSION_TEXT    "Voice Mode processes your microphone in real time."
     COPY_PLUGIN_AFTER_BUILD       FALSE)
 
 target_sources(VoiceChangerAI PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp
     Source/DeviceBar.cpp
+    Source/InputBridge.cpp
     Source/PitchFormantShifter.cpp)
 
 target_compile_definitions(VoiceChangerAI PUBLIC
@@ -70,12 +71,13 @@ target_sources(DspTests PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp
     Source/DeviceBar.cpp
+    Source/InputBridge.cpp
     Source/PitchFormantShifter.cpp)
 
 target_compile_definitions(DspTests PRIVATE
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
-    JucePlugin_Name="Voice Changer AI")
+    JucePlugin_Name="Voice Mode")
 
 target_link_libraries(DspTests
     PRIVATE
@@ -97,11 +99,12 @@ target_sources(EditorSnapshot PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp
     Source/DeviceBar.cpp
+    Source/InputBridge.cpp
     Source/PitchFormantShifter.cpp)
 target_compile_definitions(EditorSnapshot PRIVATE
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
-    JucePlugin_Name="Voice Changer AI")
+    JucePlugin_Name="Voice Mode")
 target_link_libraries(EditorSnapshot
     PRIVATE
         juce::juce_audio_utils

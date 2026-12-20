@@ -2,7 +2,6 @@
 
 namespace
 {
-    const juce::Colour textColour { 0xffe6e8ee };
     const juce::Colour dimText    { 0xff9aa3b2 };
     const juce::Colour liveColour { 0xff66bb6a };
     const juce::Colour offColour  { 0xffef5350 };
@@ -15,18 +14,46 @@ namespace
         const auto& types = dm.getAvailableDeviceTypes();
         return types.isEmpty() ? nullptr : types.getFirst();
     }
+
+    juce::String defaultDeviceName (juce::AudioDeviceManager& dm, bool isInput)
+    {
+        if (auto* type = currentType (dm))
+        {
+            const auto names = type->getDeviceNames (isInput);
+            const int index = type->getDefaultDeviceIndex (isInput);
+            if (juce::isPositiveAndBelow (index, names.size()))
+                return names[index];
+            if (! names.isEmpty())
+                return names[0];
+        }
+        return {};
+    }
+
+    constexpr const char* micKey = "micDevice";
 }
 
-DeviceBar::DeviceBar (juce::AudioDeviceManager& manager,
+DeviceBar::DeviceBar (juce::AudioDeviceManager& outputManager,
+                      InputBridge& bridge,
+                      std::atomic<bool>& useBridge,
                       juce::Value& muteInputValue,
                       int pluginLatencySamples,
-                      std::function<void()> onSettingsChanged)
-    : deviceManager (manager),
+                      std::function<void()> onSettingsChanged,
+                      bool manageDevices)
+    : deviceManager (outputManager),
+      inputBridge (bridge),
+      useInputBridge (useBridge),
       pluginLatency (pluginLatencySamples),
-      saveSettings (std::move (onSettingsChanged))
+      saveSettings (std::move (onSettingsChanged)),
+      manage (manageDevices)
 {
     muteInput.referTo (muteInputValue);
     muteInput.addListener (this);
+
+    juce::PropertiesFile::Options options;
+    options.applicationName     = "Voice Mode";
+    options.filenameSuffix      = "devices";
+    options.osxLibrarySubFolder = "Application Support";
+    prefs = std::make_unique<juce::PropertiesFile> (options);
 
     inLabel.setText ("Mic", juce::dontSendNotification);
     outLabel.setText ("Send to", juce::dontSendNotification);
@@ -39,10 +66,11 @@ DeviceBar::DeviceBar (juce::AudioDeviceManager& manager,
 
     infoLabel.setColour (juce::Label::textColourId, dimText);
     infoLabel.setJustificationType (juce::Justification::centredLeft);
+    infoLabel.setMinimumHorizontalScale (0.8f);
     addAndMakeVisible (infoLabel);
 
-    inBox.onChange  = [this] { chooseDevice (true); };
-    outBox.onChange = [this] { chooseDevice (false); };
+    inBox.onChange  = [this] { chooseMic(); };
+    outBox.onChange = [this] { chooseOutput(); };
     addAndMakeVisible (inBox);
     addAndMakeVisible (outBox);
 
@@ -55,6 +83,10 @@ DeviceBar::DeviceBar (juce::AudioDeviceManager& manager,
     addAndMakeVisible (micLive);
 
     deviceManager.addChangeListener (this);
+
+    if (manage)
+        startDevices();
+
     refresh();
 }
 
@@ -64,9 +96,46 @@ DeviceBar::~DeviceBar()
     muteInput.removeListener (this);
 }
 
+void DeviceBar::startDevices()
+{
+    // The main device does output only; the mic goes through the bridge.
+    auto setup = deviceManager.getAudioDeviceSetup();
+
+    juce::String mic = prefs->getValue (micKey);
+    if (mic.isEmpty())
+        mic = setup.inputDeviceName;
+    if (mic.isEmpty())
+        mic = defaultDeviceName (deviceManager, true);
+
+    setup.inputDeviceName = {};
+    setup.useDefaultInputChannels = false;
+    setup.inputChannels.clear();
+    if (setup.outputDeviceName.isEmpty())
+        setup.outputDeviceName = defaultDeviceName (deviceManager, false);
+    setup.useDefaultOutputChannels = true;
+    setup.sampleRate = 0.0;
+
+    if (const auto error = deviceManager.setAudioDeviceSetup (setup, true); error.isNotEmpty())
+        lastError = "Output: " + error;
+    else if (saveSettings)
+        saveSettings();
+
+    inputBridge.setLive (! (bool) muteInput.getValue());
+    if (const auto error = inputBridge.open (mic); error.isNotEmpty())
+        lastError = "Mic: " + error;
+    else
+    {
+        prefs->setValue (micKey, mic);
+        prefs->saveIfNeeded();
+    }
+
+    useInputBridge.store (true);
+}
+
 void DeviceBar::refresh()
 {
     const auto setup = deviceManager.getAudioDeviceSetup();
+    const auto micName = manage ? inputBridge.getDeviceName() : setup.inputDeviceName;
 
     auto fill = [] (juce::ComboBox& box, const juce::StringArray& names, const juce::String& current)
     {
@@ -80,7 +149,7 @@ void DeviceBar::refresh()
 
     if (auto* type = currentType (deviceManager))
     {
-        fill (inBox,  type->getDeviceNames (true),  setup.inputDeviceName);
+        fill (inBox,  type->getDeviceNames (true),  micName);
         fill (outBox, type->getDeviceNames (false), setup.outputDeviceName);
     }
 
@@ -90,93 +159,96 @@ void DeviceBar::refresh()
     micLive.setColour (juce::ToggleButton::tickColourId, liveColour);
 
     juce::String info;
+    auto colour = dimText;
     if (lastError.isNotEmpty())
     {
         info = lastError;
-        infoLabel.setColour (juce::Label::textColourId, offColour);
+        colour = offColour;
     }
     else if (auto* device = deviceManager.getCurrentAudioDevice())
     {
         const double sr = device->getCurrentSampleRate();
         const int buffer = device->getCurrentBufferSizeSamples();
-        const int total = device->getInputLatencyInSamples() + device->getOutputLatencyInSamples()
-                        + buffer + pluginLatency;
-        info << juce::String (sr / 1000.0, 1) << " kHz  |  "
-             << buffer << " buffer  |  ~" << juce::roundToInt (1000.0 * total / sr) << " ms delay";
-        infoLabel.setColour (juce::Label::textColourId, dimText);
+        const double outMs = 1000.0 * (device->getOutputLatencyInSamples() + buffer + pluginLatency) / sr;
+        const double totalMs = outMs + inputBridge.getBufferMs();
+        const double micRate = inputBridge.getInputSampleRate();
+
+        info << "~" << juce::roundToInt (totalMs) << " ms delay  |  ";
+        if (micRate > 0.0 && std::abs (micRate - sr) > 1.0)
+            info << "mic " << juce::String (micRate / 1000.0, 0) << " kHz -> " << juce::String (sr / 1000.0, 0) << " kHz";
+        else
+            info << juce::String (sr / 1000.0, 1) << " kHz";
     }
     else
     {
-        info = "No audio device open";
-        infoLabel.setColour (juce::Label::textColourId, offColour);
+        info = "No output device open";
+        colour = offColour;
     }
+    infoLabel.setColour (juce::Label::textColourId, colour);
     infoLabel.setText (info, juce::dontSendNotification);
     repaint();
 }
 
-void DeviceBar::chooseDevice (bool isInput)
+void DeviceBar::chooseMic()
 {
-    auto& box = isInput ? inBox : outBox;
-    if (box.getSelectedItemIndex() < 0)
+    if (inBox.getSelectedItemIndex() < 0 || ! manage)
         return;
 
-    const auto previous = deviceManager.getAudioDeviceSetup();
+    const auto previous = inputBridge.getDeviceName();
+    const auto wanted = inBox.getText();
 
-    auto setup = previous;
-    if (isInput)
+    if (const auto error = inputBridge.open (wanted); error.isNotEmpty())
     {
-        setup.inputDeviceName = box.getText();
-        setup.useDefaultInputChannels = true;
+        inputBridge.open (previous);
+        showProblem ("Can't open this mic",
+                     "\"" + wanted + "\" could not be opened, so the previous mic was kept.\n\n"
+                     "Check System Settings > Privacy & Security > Microphone, and that the device is connected.",
+                     error);
     }
     else
     {
-        setup.outputDeviceName = box.getText();
-        setup.useDefaultOutputChannels = true;
+        lastError = {};
+        prefs->setValue (micKey, wanted);
+        prefs->saveIfNeeded();
     }
 
-    // Mic and output must run at the same sample rate. Don't insist on the old
-    // device's rate: try the device default first, then the common rates.
-    juce::String error;
-    for (double rate : { 0.0, 48000.0, 44100.0, 96000.0, 32000.0, 24000.0, 16000.0 })
+    refresh();
+}
+
+void DeviceBar::chooseOutput()
+{
+    if (outBox.getSelectedItemIndex() < 0 || ! manage)
+        return;
+
+    const auto previous = deviceManager.getAudioDeviceSetup();
+    auto setup = previous;
+    setup.outputDeviceName = outBox.getText();
+    setup.useDefaultOutputChannels = true;
+    setup.inputDeviceName = {};
+    setup.sampleRate = 0.0; // use the output device's own rate; the mic is converted to match
+
+    if (const auto error = deviceManager.setAudioDeviceSetup (setup, true); error.isNotEmpty())
     {
-        setup.sampleRate = rate;
-        error = deviceManager.setAudioDeviceSetup (setup, true);
-        if (error.isEmpty())
-            break;
+        deviceManager.setAudioDeviceSetup (previous, true);
+        showProblem ("Can't use this output",
+                     "\"" + setup.outputDeviceName + "\" could not be opened, so the previous output was kept.",
+                     error);
     }
-
-    if (error.isEmpty())
+    else
     {
         lastError = {};
         if (saveSettings)
             saveSettings();
     }
-    else
-    {
-        // Put the last working setup back so audio keeps running.
-        deviceManager.setAudioDeviceSetup (previous, true);
-
-        const bool bluetooth = setup.inputDeviceName.containsIgnoreCase ("airpods")
-                            || setup.inputDeviceName.containsIgnoreCase ("bluetooth")
-                            || setup.inputDeviceName.containsIgnoreCase ("headset");
-        lastError = "Can't use that pair (kept the old one)";
-
-        juce::String message;
-        message << "\"" << setup.inputDeviceName << "\" and \"" << setup.outputDeviceName
-                << "\" can't run at the same sample rate, so the previous devices were kept.\n\n";
-        if (bluetooth)
-            message << "Bluetooth mics like AirPods switch to a low-quality call mode (16-24 kHz) "
-                       "that most speakers can't match. Use the MacBook Pro Microphone (or a USB mic) "
-                       "as the Mic, and keep the AirPods for listening.";
-        else
-            message << "Try a different Mic or Send to device.";
-        message << "\n\n(Details: " << error << ")";
-
-        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon,
-                                                "Can't use this pair", message);
-    }
 
     refresh();
+}
+
+void DeviceBar::showProblem (const juce::String& title, const juce::String& message, const juce::String& details)
+{
+    lastError = title;
+    juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, title,
+                                            message + "\n\n(Details: " + details + ")");
 }
 
 void DeviceBar::changeListenerCallback (juce::ChangeBroadcaster*)
@@ -186,6 +258,7 @@ void DeviceBar::changeListenerCallback (juce::ChangeBroadcaster*)
 
 void DeviceBar::valueChanged (juce::Value&)
 {
+    inputBridge.setLive (! (bool) muteInput.getValue());
     refresh();
 }
 

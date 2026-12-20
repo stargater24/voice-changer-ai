@@ -19,7 +19,7 @@ int main (int argc, char** argv)
     juce::AudioDeviceManager devices;
     juce::Value muted (false);
     if (argc > 3)
-        editor->showDeviceBar (devices, muted, [] {});
+        editor->showDeviceBar (devices, muted, [] {}, false);
     auto image = editor->createComponentSnapshot (editor->getLocalBounds(), true, 2.0f);
 
     juce::File out (juce::File::getCurrentWorkingDirectory().getChildFile (argc > 1 ? argv[1] : "editor.png"));

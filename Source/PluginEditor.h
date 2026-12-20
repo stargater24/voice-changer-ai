@@ -20,7 +20,8 @@ public:
 
     /** Adds the mic / output pickers above the knobs. The standalone app
         calls this automatically; plugins never show it. */
-    void showDeviceBar (juce::AudioDeviceManager&, juce::Value& muteInput, std::function<void()> onSettingsChanged);
+    void showDeviceBar (juce::AudioDeviceManager&, juce::Value& muteInput, std::function<void()> onSettingsChanged,
+                        bool manageDevices = true);
 
 private:
     struct Knob

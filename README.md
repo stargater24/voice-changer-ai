@@ -1,10 +1,10 @@
-# Voice Changer AI
+# Voice Mode
 
-An open-source, real-time voice changer that makes your natural voice sound better for live streaming and YouTube VODs.
+Voice Mode is an open-source, real-time voice changer that makes your natural voice sound better for live streaming and YouTube VODs.
 
 > Status: **first working version (v0.1)**. Live DSP chain with sliders and presets builds on Mac. See [HANDOFF.md](HANDOFF.md).
 
-![Voice Changer AI window](docs/screenshot.png)
+![Voice Mode window](docs/screenshot.png)
 
 ## Goal
 
@@ -58,9 +58,9 @@ ctest --test-dir build --output-on-failure
 
 Outputs, under `build/VoiceChangerAI_artefacts/Release/`:
 
-- `Standalone/Voice Changer AI.app`
-- `VST3/Voice Changer AI.vst3` (copy to `~/Library/Audio/Plug-Ins/VST3`)
-- `AU/Voice Changer AI.component` (copy to `~/Library/Audio/Plug-Ins/Components`)
+- `Standalone/Voice Mode.app`
+- `VST3/Voice Mode.vst3` (copy to `~/Library/Audio/Plug-Ins/VST3`)
+- `AU/Voice Mode.component` (copy to `~/Library/Audio/Plug-Ins/Components`)
 
 Windows builds use the same commands from a Visual Studio developer prompt (not yet tested).
 
@@ -71,7 +71,7 @@ Windows builds use the same commands from a Visual Studio developer prompt (not 
 3. In OBS or Discord, pick **BlackHole 2ch** as the microphone.
 4. To hear yourself, monitor BlackHole in OBS (headphones only, to avoid feedback).
 
-The bar also shows the total delay (device buffer + processing) so you can line up audio and video in OBS. In the plugin versions the bar is hidden, because the host picks the devices.
+The mic and the output can be any pair, even at different sample rates (for example an AirPods mic at 24 kHz into 48 kHz speakers): the app converts the mic's rate to match. The bar also shows the total delay (device buffer + processing) so you can line up audio and video in OBS. In the plugin versions the bar is hidden, because the host picks the devices.
 
 On Windows the same steps work with [VB-Cable](https://vb-audio.com/Cable/) ("CABLE Input" as the app output, "CABLE Output" as the mic in OBS/Discord).
 

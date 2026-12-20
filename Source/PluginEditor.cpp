@@ -73,7 +73,7 @@ VoiceChangerEditor::VoiceChangerEditor (VoiceChangerProcessor& p)
         }
     }
 
-    titleLabel.setText ("Voice Changer AI", juce::dontSendNotification);
+    titleLabel.setText ("Voice Mode", juce::dontSendNotification);
     titleLabel.setFont (juce::FontOptions (22.0f, juce::Font::bold));
     addAndMakeVisible (titleLabel);
 
@@ -109,10 +109,11 @@ VoiceChangerEditor::VoiceChangerEditor (VoiceChangerProcessor& p)
 }
 
 void VoiceChangerEditor::showDeviceBar (juce::AudioDeviceManager& manager, juce::Value& muteInput,
-                                        std::function<void()> onSettingsChanged)
+                                        std::function<void()> onSettingsChanged, bool manageDevices)
 {
-    deviceBar = std::make_unique<DeviceBar> (manager, muteInput, voiceProcessor.getLatencySamples(),
-                                             std::move (onSettingsChanged));
+    deviceBar = std::make_unique<DeviceBar> (manager, voiceProcessor.inputBridge, voiceProcessor.useInputBridge,
+                                             muteInput, voiceProcessor.getLatencySamples(),
+                                             std::move (onSettingsChanged), manageDevices);
     addAndMakeVisible (*deviceBar);
     setSize (baseWidth, baseHeight + DeviceBar::preferredHeight + sectionPad);
 }

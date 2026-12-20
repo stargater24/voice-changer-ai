@@ -5,6 +5,7 @@
 
 #include "Parameters.h"
 #include "PitchFormantShifter.h"
+#include "InputBridge.h"
 
 /**
     The voice chain, in order:
@@ -49,6 +50,11 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     juce::AudioProcessorValueTreeState state;
+
+    /** Standalone app only: the mic runs as its own device through this
+        bridge, so it can use a different sample rate from the output. */
+    InputBridge inputBridge;
+    std::atomic<bool> useInputBridge { false };
 
 private:
     void updateFilters();

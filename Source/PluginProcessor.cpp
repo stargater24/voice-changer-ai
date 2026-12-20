@@ -19,7 +19,8 @@ bool VoiceChangerProcessor::isBusesLayoutSupported (const BusesLayout& layouts) 
     if (out != juce::AudioChannelSet::mono() && out != juce::AudioChannelSet::stereo())
         return false;
 
-    return in == juce::AudioChannelSet::mono() || in == juce::AudioChannelSet::stereo();
+    // Disabled input is allowed: the standalone app feeds the mic through its InputBridge.
+    return in.isDisabled() || in == juce::AudioChannelSet::mono() || in == juce::AudioChannelSet::stereo();
 }
 
 void VoiceChangerProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
@@ -102,9 +103,12 @@ void VoiceChangerProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     if (mono.getNumSamples() < numSamples)
         mono.setSize (1, numSamples, false, false, true); // rare: host sent a bigger block than promised
 
-    // ---- Take the voice from the first input channel --------------------
+    // ---- Take the voice: from the standalone mic bridge, or else from the
+    //      first input channel the host gives us -----------------------------
     const int numIn = getTotalNumInputChannels();
-    if (numIn > 0)
+    if (useInputBridge.load())
+        inputBridge.read (mono.getWritePointer (0), numSamples, currentSampleRate);
+    else if (numIn > 0)
         mono.copyFrom (0, 0, buffer, 0, 0, numSamples);
     else
         mono.clear (0, 0, numSamples);

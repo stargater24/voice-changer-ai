@@ -5,6 +5,7 @@
 #include "../Source/PitchFormantShifter.h"
 #include "../Source/PluginProcessor.h"
 #include "../Source/Presets.h"
+#include "../Source/InputBridge.h"
 
 #include <cmath>
 #include <cstdio>
@@ -255,6 +256,44 @@ int main()
             check (outL == outR, name, 0.0);
             check (proc.getLatencySamples() == 768, "processor reports latency", proc.getLatencySamples());
         }
+    }
+
+    // 8. Mic bridge: a 24 kHz mic (AirPods call mode) feeding a 48 kHz output,
+    //    with the two clocks 0.1% apart, keeps the right pitch with no gaps.
+    {
+        InputBridge bridge;
+        bridge.setLive (true);
+        const double inRate = 24000.0 * 1.001, outRate = 48000.0;
+        bridge.simulateStart (inRate, 240);
+
+        const auto in = sine (inRate, 440.0, (int) inRate * 6);
+        std::vector<float> out ((size_t) outRate * 6, 0.0f);
+        int inPos = 0, outPos = 0, gaps = 0;
+        const int outBlock = 512;
+
+        // Interleave input and output callbacks in real-time proportion.
+        double inDue = 0.0;
+        while (outPos + outBlock <= (int) out.size())
+        {
+            inDue += outBlock * inRate / outRate;
+            while (inPos + 240 <= (int) in.size() && inPos + 240 <= (int) inDue)
+            {
+                bridge.pushInput (in.data() + inPos, 240);
+                inPos += 240;
+            }
+            bridge.read (out.data() + outPos, outBlock, outRate);
+            outPos += outBlock;
+        }
+
+        // After the first half second, no silent blocks should appear.
+        for (int pos = (int) outRate / 2; pos + outBlock <= outPos; pos += outBlock)
+            if (rms (out, pos, pos + outBlock) < 0.05)
+                ++gaps;
+
+        const double f0 = estimateF0 (out, (int) outRate * 3, outRate);
+        check (gaps == 0, "bridge 24k->48k: no dropouts over 5 s (gap blocks)", gaps);
+        check (near (f0, 440.0, 0.01), "bridge 24k->48k: pitch stays 440 Hz", f0);
+        check (allFinite (out), "bridge output is finite", 0.0);
     }
 
     std::printf ("\n%s (%d failure%s)\n", failures == 0 ? "ALL PASSED" : "FAILED",
