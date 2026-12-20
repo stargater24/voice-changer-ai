@@ -1,6 +1,10 @@
 #include "PluginEditor.h"
 #include "Presets.h"
 
+// The standalone app's audio-device holder (header-only; used only when running standalone).
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter();
+#include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
+
 namespace
 {
     const juce::Colour background   { 0xff15171c };
@@ -94,7 +98,23 @@ VoiceChangerEditor::VoiceChangerEditor (VoiceChangerProcessor& p)
     const int topKnobs = 9;
     const int width = topKnobs * knobWidth + 10 * sectionPad;
     const int height = headerH + 2 * (titleH + knobHeight + 2 * sectionPad) + 3 * sectionPad;
+    baseWidth = width;
+    baseHeight = height;
     setSize (width, height);
+
+    if (voiceProcessor.wrapperType == juce::AudioProcessor::wrapperType_Standalone)
+        if (auto* holder = juce::StandalonePluginHolder::getInstance())
+            showDeviceBar (holder->deviceManager, holder->getMuteInputValue(),
+                           [holder] { holder->saveAudioDeviceState(); });
+}
+
+void VoiceChangerEditor::showDeviceBar (juce::AudioDeviceManager& manager, juce::Value& muteInput,
+                                        std::function<void()> onSettingsChanged)
+{
+    deviceBar = std::make_unique<DeviceBar> (manager, muteInput, voiceProcessor.getLatencySamples(),
+                                             std::move (onSettingsChanged));
+    addAndMakeVisible (*deviceBar);
+    setSize (baseWidth, baseHeight + DeviceBar::preferredHeight + sectionPad);
 }
 
 VoiceChangerEditor::~VoiceChangerEditor()
@@ -127,6 +147,12 @@ void VoiceChangerEditor::resized()
     titleLabel.setBounds (header.removeFromLeft (300));
     presetBox.setBounds (header.removeFromRight (260).withSizeKeepingCentre (260, 30));
     presetLabel.setBounds (header.removeFromRight (70));
+
+    if (deviceBar != nullptr)
+    {
+        deviceBar->setBounds (area.removeFromTop (DeviceBar::preferredHeight));
+        area.removeFromTop (sectionPad);
+    }
 
     const int rowH = titleH + knobHeight + 2 * sectionPad;
     auto topRow = area.removeFromTop (rowH);

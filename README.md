@@ -67,9 +67,11 @@ Windows builds use the same commands from a Visual Studio developer prompt (not 
 ## Use it on stream (Mac)
 
 1. Install [BlackHole 2ch](https://github.com/ExistentialAudio/BlackHole) (free).
-2. Open the standalone app, click **Options → Audio/MIDI Settings**: input = your mic, output = BlackHole 2ch.
+2. Open the standalone app. On the bar at the top, pick your mic under **Mic** and **BlackHole 2ch** under **Send to**, then tick **Mic live**. Your choices are remembered next time.
 3. In OBS or Discord, pick **BlackHole 2ch** as the microphone.
 4. To hear yourself, monitor BlackHole in OBS (headphones only, to avoid feedback).
+
+The bar also shows the total delay (device buffer + processing) so you can line up audio and video in OBS. In the plugin versions the bar is hidden, because the host picks the devices.
 
 On Windows the same steps work with [VB-Cable](https://vb-audio.com/Cable/) ("CABLE Input" as the app output, "CABLE Output" as the mic in OBS/Discord).
 

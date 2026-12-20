@@ -43,6 +43,7 @@ juce_add_plugin(VoiceChangerAI
 target_sources(VoiceChangerAI PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp
+    Source/DeviceBar.cpp
     Source/PitchFormantShifter.cpp)
 
 target_compile_definitions(VoiceChangerAI PUBLIC
@@ -68,6 +69,7 @@ target_sources(DspTests PRIVATE
     Tests/DspTests.cpp
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp
+    Source/DeviceBar.cpp
     Source/PitchFormantShifter.cpp)
 
 target_compile_definitions(DspTests PRIVATE
@@ -94,6 +96,7 @@ target_sources(EditorSnapshot PRIVATE
     Tools/EditorSnapshot.cpp
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp
+    Source/DeviceBar.cpp
     Source/PitchFormantShifter.cpp)
 target_compile_definitions(EditorSnapshot PRIVATE
     JUCE_WEB_BROWSER=0
