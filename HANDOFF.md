@@ -23,9 +23,14 @@ Running notes so anyone (human or Claude) can pick up the project where it was l
 | Roles | David directs and tests; Claude writes the code |
 | Budget | Free tools only for now |
 
+## AI budget (decided 2026-12-19)
+
+- Windows (RTX 5080): an RVC-class real-time voice-conversion model fits alongside a game, at about 1 to 2 GB VRAM and roughly 5 to 10% GPU.
+- Mac (Apple Silicon): a light model on the Neural Engine is workable but costs some game frames, so AI stays optional there.
+
 ## Open questions
 
-- AI ceiling: how much GPU/memory a future voice-conversion model may use while a game runs.
+- None right now.
 
 ## Next steps
 
